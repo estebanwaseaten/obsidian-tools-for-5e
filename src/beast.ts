@@ -187,7 +187,7 @@ export class BeastUtils
         BeastUtils.createSenses( sectionSkillsETC, monster );       // senses
         BeastUtils.createLanguages( sectionSkillsETC, monster );    // languages
         BeastUtils.createCR( sectionSkillsETC, monster );           // cr
-        BeastUtils.createXP( sectionSkillsETC, monster );c
+        BeastUtils.createXP( sectionSkillsETC, monster );
 
         // traits
         const traits: TraitEntry[] = [...(monster.trait ?? []) as any[]];
@@ -519,7 +519,8 @@ export class BeastUtils
     {
         const xp = monster.xp;
 
-        if( !xp || xp === "" )
+        //if( !xp || xp === "" )
+        if (xp == null)     //xp can be zero
             return;
 
         const xpDiv = container.createEl( "div", { cls: "" } );

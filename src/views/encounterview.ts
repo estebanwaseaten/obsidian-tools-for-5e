@@ -1029,7 +1029,10 @@ export class MyEncounterView extends ItemView
                 // Holt das Level aus dem CharacterYAML (passe das Feld an dein Interface an, z.B. .level oder .lvl)
                 const charData = p.fixedData as CharacterYAML;
                 const lvl = charData.level;
-                playerLevels.push(lvl);
+                if (lvl !== undefined)
+                {
+                    playerLevels.push(lvl);
+                }
             }
             else if (p.kind === "monster" && p.fixedData)
             {
@@ -1063,10 +1066,13 @@ export class MyEncounterView extends ItemView
         for (const lvl of playerLevels)
         {
             const thresh = XP_THRESHOLDS[lvl] || XP_THRESHOLDS[1];
-            groupBudget.easy += thresh.easy;
-            groupBudget.medium += thresh.medium;
-            groupBudget.hard += thresh.hard;
-            groupBudget.deadly += thresh.deadly;
+            if (thresh)
+            {
+                groupBudget.easy += thresh.easy;
+                groupBudget.medium += thresh.medium;
+                groupBudget.hard += thresh.hard;
+                groupBudget.deadly += thresh.deadly;
+            }
         }
 
         // 3. Basis-XP der Monster addieren
@@ -1095,8 +1101,8 @@ export class MyEncounterView extends ItemView
         }
 
         const multiplier = multipliers[multiplierIndex];
-        const adjustedXP = baseXP * multiplier;
-
+        const adjustedXP = baseXP * (multiplier ?? 1);
+ 
         // 5. XP-Vergleich zur Ermittlung der Schwierigkeitsstufe
         let difficulty = "Trivial";
         if (adjustedXP >= groupBudget.deadly) difficulty = "Deadly";

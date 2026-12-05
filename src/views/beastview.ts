@@ -45,7 +45,7 @@ export class MyBeastView extends MyListView<MyBeast>
     //    const td1b = row.createEl("td");
     //    td1b.createDiv( { text: item.hasFluffImages } );
         const td2 = row.createEl("td");
-        td2.createDiv( { text: item.xp });
+        td2.createDiv( { text: item.xp?.toString() });
         const actionCellLink = row.createEl("td", {cls: "listview-action-cell"});
         const linkButton = actionCellLink.createDiv({
             cls: "clickable-icon",
