@@ -1,0 +1,2 @@
+- add delete button to encounter view, so entities can be deleted easily
+- 
