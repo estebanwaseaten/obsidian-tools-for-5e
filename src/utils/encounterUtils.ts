@@ -35,16 +35,16 @@ export async function addItemToEncounter( plugin: ToolsFor5e, data: { ref: strin
             frontmatter['current_round'] = 0;
             frontmatter['current_pos'] = 0;
             frontmatter['participants'] = [];
-        }
+        }  
 
-        const participants = frontmatter['participants'] || [];
+        const participants = frontmatter['participants'] || [];     //contains all participants
 
-        const alreadyExists = participants.some( (p: any) => p && p.ref === data.ref && p.kind === data.kind );
+        const alreadyExists = participants.some( (p: any) => p && p.ref === data.ref && p.kind === data.kind && p.kind !== "monster"  );     //some() loops through participants and checks condition
         if( alreadyExists )
-          {
-              new Notice(`${data.name || "Entity"} is already in this encounter.`);
-              return;
-          }
+        {
+            new Notice(`${data.name || "Entity"} is already in this encounter.`);
+            return;
+        }
 
         // Erstelle den Eintrag basierend auf dem Typ
         const newEntry: any =
