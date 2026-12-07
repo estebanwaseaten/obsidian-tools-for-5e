@@ -70,7 +70,7 @@ const alignmentMap: Record<string, string> = {
     "A": "any alignment"
 };
 
-const sizeMap: Record<string, string> = {
+export const sizeMap: Record<string, string> = {
     "T": "tiny",
     "S": "small",
     "M": "medium",
@@ -78,6 +78,8 @@ const sizeMap: Record<string, string> = {
     "H": "huge",
     "G": "gargantuan"
 };
+
+
 
 interface StatblockOverrides
 {
@@ -93,6 +95,7 @@ export class BeastUtils
 {
     private static settings: ToolsFor5eSettings;
 
+    static readonly SIZE_ORDER = [ "T", "S", "M", "L", "H", "G" ];
 
     static initialize(settings: any): void
     {
@@ -684,6 +687,27 @@ export class BeastUtils
         return parsed || "undefined size";
     }
 
+    static getSizeCodes( monster: MyBeast ): string[]
+    {
+        const s: any = monster?.size;
+        if( !s ) return [];
+        const arr = Array.isArray( s ) ? s : [ s ];
+        return arr.filter( ( c: any ) => typeof c === "string" ).map( ( c: string ) => c.toUpperCase() );
+    }
+
+    static getMainTypes( monster: MyBeast ): string[]
+    {
+        const t = monster?.type;
+        if( !t ) return [];
+        if( typeof t === "string" ) return [ t.toLowerCase() ];
+
+        const raw = t.type;
+        if( typeof raw === "string" ) return [ raw.toLowerCase() ];
+        if( raw && Array.isArray( raw.choose ) )
+            return raw.choose.filter( ( x: any ) => typeof x === "string" ).map( ( x: string ) => x.toLowerCase() );
+        return [];
+    }
+
     static getAlignmentString( monster: MyBeast ): string
     {
         if( !monster.alignment || !Array.isArray(monster.alignment) || monster.alignment.length === 0)
@@ -717,33 +741,51 @@ export class BeastUtils
 
         if( typeof monster.type === "object" && monster.type !== null )
         {
-            const mainType = ( monster.type.type || "unknown" ).toLowerCase();
-            const tags: string[] = monster.type.tags || [];
+            // type.type can be string or object
+            const rawType = monster.type.type;
+            let mainType = "unknown";
+            if( typeof rawType === "string" )
+            {
+                mainType = rawType.toLowerCase();
+            }
+            else if( rawType && Array.isArray( rawType.choose ) )
+            {
+                mainType = rawType.choose
+                    .filter( ( t: any ) => typeof t === "string" )
+                    .map( ( t: string ) => t.toLowerCase() )
+                    .join( " or " );
+            }
+
+
+            const tags: string[] = ( monster.type.tags ?? [] ).map( ( t: any ) =>
+                        typeof t === "string" ? t : ( t?.tag ?? "" )
+                    );
 
             //case swarm:
             if( monster.type.swarmSize )
             {
-                const swarmSizeWord = monster.type.swarmSize.map( (code :string) =>
-                {
-                    if( typeof code !== "string" ) return "";
-                    const upperCode = code.toUpperCase();
-                    return sizeMap[ upperCode ] || code.toLowerCase();
-                })
-                .filter( (text: string) => text !== "")
-                .join("/");
+                const rawSwarm = monster.type.swarmSize;
+                const swarmCodes: string[] = Array.isArray( rawSwarm ) ? rawSwarm : [ rawSwarm ];
+
+                const swarmSizeWord = swarmCodes
+                    .map( ( code: any ) =>
+                    {
+                        if( typeof code !== "string" ) return "";
+                        const upperCode = code.toUpperCase();
+                        return sizeMap[ upperCode ] || code.toLowerCase();
+                    })
+                    .filter( ( text: string ) => text !== "" )
+                    .join( "/" );
 
                 return `swarm of ${swarmSizeWord} ${mainType}s`;
             }
-            if( tags.length > 0 )
-            {
-                const joinedTags = tags
-                    .map( t => typeof t === "string" ? t.toLowerCase() : "")
-                    .filter(t => t !== "")
-                    .join(", ");
 
-                return `${mainType} (${joinedTags})`;
-            }
-            return mainType;
+            const joinedTags = tags
+               .map( t => t.toLowerCase() )
+               .filter( t => t !== "" )
+               .join( ", " );
+
+               return joinedTags ? `${mainType} (${joinedTags})` : mainType;
         }
         return "unknown";
     }

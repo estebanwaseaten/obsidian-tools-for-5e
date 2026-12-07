@@ -1,5 +1,5 @@
 
-import { EventRef, ItemView, WorkspaceLeaf, SearchComponent, Menu, prepareFuzzySearch, setIcon } from "obsidian";
+import { EventRef, ItemView, WorkspaceLeaf, SearchComponent, Menu, prepareFuzzySearch, setIcon, Notice  } from "obsidian";
 import type { MenuItem } from "obsidian";
 import type ToolsFor5e from "../main";     //only for default export
 import { MySpell } from "../spell";       //general export
@@ -241,4 +241,12 @@ export class MySpellView extends MyListView<MySpell>
 
         return Array.from( filteredSet, i => items[i] ).filter(Boolean) as MySpell[];
     }
+
+    //custom sorting
+    protected getSortOptions()
+    {
+        return { ...super.getSortOptions(), levelInt: "Level" };
+    }
+
+
 }

@@ -120,7 +120,7 @@ export class MyDetailView extends ItemView
         const itemContainer = el.createEl( "div", { cls: "tools-for-5e-detail-item-container" } )
         itemContainer.createEl("h3", { text: item.name });
         // ...
-        console.log( item );
+        //console.log( item );
 
         let rarityText = "";
         if( item.rarity && item.rarity !== "none" )
@@ -202,7 +202,7 @@ export class MyDetailView extends ItemView
         el.createEl("h3", { text: character.name });
 
         // ...
-        console.log( character );
+        //console.log( character );
 
     }
 
@@ -210,8 +210,7 @@ export class MyDetailView extends ItemView
     {
         el.createEl("h3", { text: npc.name });
         // ...
-        console.log( npc );
-
+        //console.log( npc );
     }
 
     //helper functions

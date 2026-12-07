@@ -182,17 +182,20 @@ export abstract class MyListView<DataType> extends ItemView
         }
 
         // 3. Globale Sortierung
-        workingData.sort((a: any, b: any) => {
-            const valA = a[this.sort.key]?.toString().toLowerCase() || "";
-            const valB = b[this.sort.key]?.toString().toLowerCase() || "";
-            if (valA < valB) return this.sort.dir === "asc" ? -1 : 1;
-            if (valA > valB) return this.sort.dir === "asc" ? 1 : -1;
-            return 0;
-    });
+        const dir = this.sort.dir === "asc" ? 1 : -1;
+        workingData.sort(( a, b ) =>
+        {
+            const va = this.getSortValue( a, this.sort.key );
+            const vb = this.getSortValue( b, this.sort.key );
+            if( typeof va === "number" && typeof vb === "number" )
+                return ( va - vb ) * dir;
 
-    // 4. In "results" schreiben und Limit beachten
-    this.results = workingData.slice( 0, this.limit );
-    this.requestRender();
+            return String( va ).localeCompare( String( vb ), undefined, { numeric: true } ) * dir;
+        });
+
+        // 4. In "results" schreiben und Limit beachten
+        this.results = workingData.slice( 0, this.limit );
+        this.requestRender();
    }
 
 
@@ -259,10 +262,56 @@ export abstract class MyListView<DataType> extends ItemView
         }, this.searchQueryDebounce);
     }
 
+    //can be overwritten by child class
+    protected getSortOptions(): Record<string, string>
+    {
+        return { name: "Name", source: "Source" };
+    }
+
+    //can be overwritten by child class
+    protected getSortValue( item: DataType, key: string ): string | number
+    {
+        const v = ( item as any )[ key ];
+        return typeof v === "number" ? v : ( v ?? "" ).toString().toLowerCase();
+    }
+
     protected openSortMenu( evt: MouseEvent )
     {
+        const m = new Menu();
 
+        for( const [ key, label ] of Object.entries( this.getSortOptions() ) )
+        {
+            m.addItem( ( item ) =>
+            {
+                item.setTitle( label )
+                    .setChecked( this.sort.key === key )
+                    .onClick( () =>
+                    {
+                        if( this.sort.key === key )
+                            this.sort.dir = this.sort.dir === "asc" ? "desc" : "asc";   // gleiche Auswahl: Richtung umkehren
+                        else
+                            this.sort = { key, dir: "asc" };
+                        this.filterAndRender();
+                    });
+            });
+        }
+
+        m.addSeparator();
+        m.addItem( ( item ) =>
+        {
+            item.setTitle( this.sort.dir === "asc" ? "Switch to descending" : "Switch to ascending" )
+                .setIcon( this.sort.dir === "asc" ? "sort-desc" : "sort-asc" )
+                .onClick( () =>
+                {
+                    this.sort.dir = this.sort.dir === "asc" ? "desc" : "asc";
+                    this.filterAndRender();
+                });
+        });
+
+        m.showAtMouseEvent( evt );
     }
+
+
 
     private openFilterSourceMenu( evt: MouseEvent )
     {

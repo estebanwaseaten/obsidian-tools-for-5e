@@ -474,9 +474,16 @@ class EncounterParticipant       //data for live encounter
         hpCell.createEl("span", { cls: "hp-display-text", text: hpString });
 
         // 5.5 AC
-        const acCell = row.createEl("td", { cls: "col-ac" });
+        const acCell = row.createEl("td", { cls: "col-ac-cr" });
         const ac = this.participantData?.ac;
-        acCell.createEl("span", { cls: "ac-display-text", text: ac });
+        const item = this.fixedData;
+        const cr = item && "cr" in item ? BeastUtils.getCR(item as MyBeast) : "";
+        acCell.createEl("div", { cls: "ac-display-text", text: ac });
+        if( cr )
+        {
+            acCell.createEl("div", { cls: "cr-display-text", text: `(CR ${cr})` });
+        }
+
 
         // 6. show
         const showCell = row.createEl("td", { cls: "col-show" });
@@ -522,7 +529,7 @@ class EncounterParticipant       //data for live encounter
             //show Participant for DM
             //renderDetail --> have to set .detail_pos
             this.myEncounter.setDetailParticipant( this );
-            this.myEncounter.render();
+            this.myEncounter.refresh();
         });
     }
 
@@ -694,7 +701,11 @@ export class MyEncounterView extends ItemView
 
         await this.save();
         this.sortParticipantsByInitiative();
-        this.detailParticipant = this.liveParticipants[ this.encounter_pos ];
+        const parti = this.liveParticipants[ this.encounter_pos ];
+        if( parti )
+        {
+            this.detailParticipant = parti;
+        }
         this.render();
     }
 
@@ -809,6 +820,11 @@ export class MyEncounterView extends ItemView
         this.liveParticipants = [];
     }
 
+    public refresh(): void
+    {
+        this.render();
+    }
+
     private render()
     {
         const root = this.contentEl;
@@ -892,7 +908,7 @@ export class MyEncounterView extends ItemView
         headerRow.createEl( "th", { text: "name", cls: "col-name" } );
         headerRow.createEl( "th", { text: "actions", cls: "col-actions" } );
         headerRow.createEl( "th", { text: "HP", cls: "col-hp" } );
-        headerRow.createEl( "th", { text: "AC", cls: "col-ac" } );
+        headerRow.createEl( "th", { text: "AC (CR)", cls: "col-ac" } );
         headerRow.createEl( "th", { text: "show", cls: "col-show" } );
         headerRow.createEl( "th", { text: "status", cls: "col-status" } );
         headerRow.createEl( "th", { text: "display", cls: "col-display" } );
@@ -977,7 +993,11 @@ export class MyEncounterView extends ItemView
         }
 
         //update the DM details this.detailParticipant
-        this.detailParticipant = this.liveParticipants[ this.encounter_pos ];
+        const parti = this.liveParticipants[ this.encounter_pos ];
+        if( parti )
+        {
+            this.detailParticipant = parti;
+        }
 
 
         await this.save();
@@ -1009,14 +1029,16 @@ export class MyEncounterView extends ItemView
             this.encounter_pos = 0;
 
         //update the DM details this.detailParticipant
-        this.detailParticipant = this.liveParticipants[ this.encounter_pos ];
+        const parti = this.liveParticipants[ this.encounter_pos ];
+        if( parti )
+        {
+            this.detailParticipant = parti;
+        }
 
         await this.save();
         this.render();
 
         this.showParticipantForPlayer( this.encounter_pos );
-
-
     }
 
     private async showParticipantForPlayer( index: number )
@@ -1164,7 +1186,7 @@ export class MyEncounterView extends ItemView
 
 
 
-    public calculateEncounterDifficulty(): { difficulty: string; baseXP: number; adjustedXP: number }
+    public calculateEncounterDifficulty(): { difficulty: string; baseXP: number; adjustedXP: number, groupBudget: typeof groupBudget }
     {
         const playerLevels: number[] = [];
         const enemyXps: number[] = [];

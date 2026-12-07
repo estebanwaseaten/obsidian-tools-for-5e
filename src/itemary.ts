@@ -8,6 +8,7 @@ interface ItemaryFile {
     item?: ItemRaw[];
     baseitem?: ItemRaw[];
     itemGroup?: ItemGroupRaw[];
+    itemFluff?: ItemFluffRaw[];  
 }
 
 interface ItemRaw {

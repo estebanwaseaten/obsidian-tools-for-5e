@@ -228,7 +228,31 @@ export default class ToolsFor5e extends Plugin {
 
         // make file icons reflect frontmatter type:
         // update icons at startup
-        this.app.workspace.onLayoutReady(() => { this.updateFileExplorerIcons(); });
+        this.app.workspace.onLayoutReady( async () =>
+        {
+            const container = document.querySelector( ".nav-files-container" );
+            if( container )
+            {
+                let timer: ReturnType<typeof setTimeout> | null = null;
+                const observer = new MutationObserver( () =>
+                {
+                    if( timer ) clearTimeout( timer );
+                    timer = setTimeout( () => this.updateFileExplorerIcons(), 50 );
+                });
+                observer.observe( container, { childList: true, subtree: true } );
+                this.register( () => observer.disconnect() );
+            }
+            this.updateFileExplorerIcons();
+
+            // so the correct tab icons are shown!
+            for( const type of [ ITEM_VIEW, SPELL_VIEW, BEAST_VIEW, CHARACTER_VIEW, NPC_VIEW, DETAIL_VIEW ] )
+            {
+                for( const leaf of this.app.workspace.getLeavesOfType( type ) )
+                {
+                    await leaf.loadIfDeferred();
+                }
+            }
+        });
 
         // update icons on frontmatter change
         this.registerEvent( this.app.metadataCache.on("changed", (file) => { this.updateFileExplorerIcons(); }) );

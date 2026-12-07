@@ -10,6 +10,15 @@ import { ItemCompendium } from "../itemary";
 
 export const ITEM_VIEW = "tools-for-5e-item-pane";
 
+const RARITY_ORDER: Record<string, number> = {
+    "none": 0,
+    "common": 1,
+    "uncommon": 2,
+    "rare": 3,
+    "very rare": 4,
+    "legendary": 5,
+    "artifact": 6
+};
 
 // at the top of itemview.ts
 const ITEM_TYPE_NAMES: Record<string, string> = {
@@ -186,5 +195,26 @@ export class MyItemView extends MyListView<MyItem>
         }
 
         return Array.from( filteredSet, i => items[i] ).filter( (item): item is MyItem => !!item );
+    }
+
+    //custom sorting:
+    protected getSortOptions(): Record<string, string>
+    {
+        return { ...super.getSortOptions(), rarity: "Rarity", type: "Type" };
+    }
+
+    protected getSortValue( item: MyItem, key: string ): string | number
+    {
+        if( key === "rarity" )
+        {
+            const r = ( item.rarity ?? "none" ).toLowerCase();
+            return RARITY_ORDER[ r ] ?? 0;
+        }
+        if( key === "type" )
+        {
+            // 5etools-Codes können eine Quelle als Suffix tragen, z.B. "M|XPHB"
+            return ( item.type ?? "" ).split( "|" )[0]!.toLowerCase();
+        }
+        return super.getSortValue( item, key );
     }
 }

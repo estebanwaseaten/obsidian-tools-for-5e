@@ -8,6 +8,28 @@ If your plugin does not need CSS, delete this file.
 */
 
 /* --- ENCOUNTER ICON (Gekreuzte Schwerter / Würfel) --- */
+
+.col-ac-cr
+{
+    text-align: center;
+    vertical-align: middle;
+    line-height: 1.15;
+    padding: 4px 6px;
+}
+
+.ac-display-text
+{
+    font-weight: 600;
+    font-size: 0.95em;
+}
+.cr-display-text
+{
+    font-size: 0.75em;
+    color: var(--text-muted); /* Nutzt automatisch Obsidians gedämpfte Textfarbe (Dark & Light Mode) */
+    margin-top: 7px;
+}
+
+
 .nav-file.is-encounter .nav-file-title-icon {
     display: none; /* Versteckt das Standard-Obsidian-Dokument-Icon */
 }
