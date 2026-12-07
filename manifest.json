@@ -1,7 +1,7 @@
 {
 	"id": "obsidian-tools-for-5e",
     "name": "Tools for 5e",
-    "version": "1.0.1",
+    "version": "1.0.2",
 	"minAppVersion": "0.15.0",
 	"description": "Manage 5etools data of books you own.",
 	"author": "Daniel",
