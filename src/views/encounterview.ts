@@ -108,7 +108,7 @@ class EncounterParticipant       //data for live encounter
     //only participantData needs to be saved back to the frontmatter:
     public participantData: encounterParticipantData;
 
-    constructor( encounterFrontmatterEntity: Readonly<EncounterParticipantYAML>, private plugin: ToolsFor5e )      //live instance created given the encounterFrontmatterEntity
+    constructor( encounterFrontmatterEntity: Readonly<EncounterParticipantYAML>, private plugin: ToolsFor5e, private myEncounter: MyEncounterView )      //live instance created given the encounterFrontmatterEntity
     {
         if( !encounterFrontmatterEntity.id )
         {
@@ -121,6 +121,8 @@ class EncounterParticipant       //data for live encounter
         this.id = encounterFrontmatterEntity.id;
         this.ref = encounterFrontmatterEntity.ref;
         this.rawEntity = encounterFrontmatterEntity;
+
+
 
         let temporaryFixedData: Readonly<MyBeast> | Readonly<CharacterYAML> | null = null;
 
@@ -163,6 +165,10 @@ class EncounterParticipant       //data for live encounter
             if( this.participantData.showImage === undefined )
             {
                 this.participantData.showImage = true;
+            }
+            if( this.participantData.ac !== undefined )
+            {
+                this.participantData.ac = String( this.participantData.ac );
             }
         }
     }
@@ -240,7 +246,7 @@ class EncounterParticipant       //data for live encounter
             iniBonus = BeastUtils.getIniBonus( beast );
             console.log( "iniBonus: " + iniBonus );
             console.log( "ac: " + ac );
-            console.log( hp );
+            console.log( "hp: " + hp );
         }
 
         this.participantData =
@@ -338,7 +344,9 @@ class EncounterParticipant       //data for live encounter
                         this.participantData.hpCurrent = Math.max(0, (this.participantData.hpCurrent ?? 0) - amount);
                         break;
                     case "heal":
+                        //console.log("BEFORE heal:", this.participantData.hpCurrent, this.participantData.hpMax);
                         this.participantData.hpCurrent = Math.min(this.participantData.hpMax ?? 10, (this.participantData.hpCurrent ?? 0) + amount);
+                        //console.log("AFTER heal:", this.participantData.hpCurrent);
                         break;
                     case "initiative":
                         this.participantData.initiative = amount;
@@ -406,21 +414,33 @@ class EncounterParticipant       //data for live encounter
         //4. actions
 
         const actionsCell = row.createEl( "td", { cls: "col-actions" });
-        if( this.kind === "monster" || this.kind === "npc" )
+        const actionsBtnWrapper = actionsCell.createDiv({ cls: "row-action-buttons" });
+        if( this.kind === "monster" || this.kind === "npc" )    // only monsters and npcs are completely tracked
         {
-            const btnWrapper = actionsCell.createDiv({ cls: "row-action-buttons" });
-            const dmgBtn = btnWrapper.createEl("button", { cls: "clickable-icon tools-for-5e-row-btn btn-damage",  title: "Add damage" });
+            const dmgBtn = actionsBtnWrapper.createEl("button", { cls: "clickable-icon tools-for-5e-row-btn btn-damage",  title: "Add damage" });
             setIcon(dmgBtn, "swords");
             dmgBtn.addEventListener("click", () => this.openEditModal( "damage", onChanged ));
 
-            const healBtn = btnWrapper.createEl("button", { cls: "clickable-icon tools-for-5e-row-btn btn-damage",  title: "Add healing" });
+            const healBtn = actionsBtnWrapper.createEl("button", { cls: "clickable-icon tools-for-5e-row-btn btn-damage",  title: "Add healing" });
             setIcon(healBtn, "sparkles");
             healBtn.addEventListener("click", () => this.openEditModal( "heal", onChanged ));
         }
-        else
+        else    // players are not tracked by DM
         {
-            actionsCell.createEl("span", { cls: "actions-empty", text: "" });
         }
+        const deleteBtn = actionsBtnWrapper.createEl("button", { cls: "clickable-icon tools-for-5e-row-btn btn-damage",  title: "Delete participant" });
+        setIcon(deleteBtn, "trash");
+        deleteBtn.addEventListener("click", () =>
+        {
+            new ConfirmModal(
+                this.plugin.app, "Remove participant",
+                `Remove "${this.participantData.name}" from this encounter?`,
+                async () =>
+                {
+                    await this.myEncounter.removeParticipant( this.id );
+                }
+            ).open();
+        });
 
 
 
@@ -453,6 +473,11 @@ class EncounterParticipant       //data for live encounter
 
         hpCell.createEl("span", { cls: "hp-display-text", text: hpString });
 
+        // 5.5 AC
+        const acCell = row.createEl("td", { cls: "col-ac" });
+        const ac = this.participantData?.ac;
+        acCell.createEl("span", { cls: "ac-display-text", text: ac });
+
         // 6. show
         const showCell = row.createEl("td", { cls: "col-show" });
         if( this.kind === "monster" )
@@ -484,6 +509,21 @@ class EncounterParticipant       //data for live encounter
         const statusEditButton = statusButtonWrapper.createEl( "button", {cls: "clickable-icon tools-for-5e-row-btn", title: "Set conditions" } );
         setIcon( statusEditButton, "sparkle" );
         statusEditButton.addEventListener("click", () => this.openConditionsModal( onChanged ) );
+
+        //9. display button:
+        const displayCell = row.createEl("td", { cls: "col-display" });
+        const displayCellBtn = displayCell.createEl("button", { cls: "clickable-icon tools-for-5e-control-btn", title: "Display for player" });
+        setIcon(displayCellBtn, "info");
+
+        displayCellBtn.addEventListener("click", async () =>
+        {
+            //await this.plugin.openPlayerWindow();
+            //await this.showParticipantForPlayer( this.encounter_pos );
+            //show Participant for DM
+            //renderDetail --> have to set .detail_pos
+            this.myEncounter.setDetailParticipant( this );
+            this.myEncounter.render();
+        });
     }
 
     renderDetail( root: HTMLElement )
@@ -563,6 +603,7 @@ export class MyEncounterView extends ItemView
     private encounter_name: string;
     private encounter_round: number;
     private encounter_pos: number;
+    private detailParticipant: EncounterParticipant;
 
     //live participant array:
     liveParticipants: EncounterParticipant[] = [];
@@ -571,6 +612,11 @@ export class MyEncounterView extends ItemView
     {
        super(leaf);
        //this.encounter_name = "test";
+    }
+
+    setDetailParticipant( part: EncounterParticipant ) // needed so Participants can change what is displayed in the DM detail View
+    {
+        this.detailParticipant = part;
     }
 
 
@@ -641,13 +687,14 @@ export class MyEncounterView extends ItemView
                 }
 
                 console.log( "loadEncounter(): load participant: " + p.name );
-                const newParticipant = new EncounterParticipant( p, this.plugin );   //<-- gets
+                const newParticipant = new EncounterParticipant( p, this.plugin, this );   //<-- gets
                 this.liveParticipants.push( newParticipant );
             });
         });
 
         await this.save();
         this.sortParticipantsByInitiative();
+        this.detailParticipant = this.liveParticipants[ this.encounter_pos ];
         this.render();
     }
 
@@ -697,6 +744,63 @@ export class MyEncounterView extends ItemView
         this.render();
     }
 
+    public async removeParticipant( id: string )
+    {
+        if( !this.encounter_file ) return;
+
+        // remove from frontmatter:
+        await this.plugin.app.fileManager.processFrontMatter( this.encounter_file, ( fm ) =>
+        {
+            if( !fm || fm.type !== "encounter" || !Array.isArray( fm.participants ) ) return;
+            fm.participants = fm.participants.filter( ( p: any ) => p && p.id !== id );
+        });
+
+        //remove from live list:
+        const removedIndex = this.liveParticipants.findIndex( p => p.id === id );
+        if( removedIndex === -1 ) return;
+
+        const removed = this.liveParticipants[ removedIndex ];
+        this.liveParticipants.splice( removedIndex, 1 );
+
+        //update position indices:
+        if( removedIndex < this.encounter_pos )
+        {
+            this.encounter_pos--;           // ein Eintrag vor der aktuellen Position fiel weg
+        }
+        if( this.encounter_pos >= this.liveParticipants.length )
+        {
+           this.encounter_pos = 0;
+           this.encounter_round++;
+        }
+
+        // update detail view
+        if( this.detailParticipant === removed )
+        {
+            this.detailParticipant = this.liveParticipants[ this.encounter_pos ] as EncounterParticipant;
+        }
+
+        await this.save();
+        this.render();
+    }
+
+    getState(): any
+    {
+        return { filePath: this.encounter_file?.path ?? null };
+    }
+
+    async setState( state: any, result: any )
+    {
+        if( state?.filePath )
+        {
+            const file = this.plugin.app.vault.getAbstractFileByPath( state.filePath );
+            if( file instanceof TFile )
+            {
+                await this.loadEncounter( file );
+            }
+        }
+        await super.setState( state, result );
+    }
+
     async onClose()
     {
         //save stuff here!
@@ -735,6 +839,14 @@ export class MyEncounterView extends ItemView
             await this.showParticipantForPlayer( this.encounter_pos );
         });
 
+        const undisplayBtn = controlsContainer.createEl("button", { cls: "clickable-icon tools-for-5e-control-btn", title: "Hide for player" });
+        setIcon(undisplayBtn, "eye-off");
+        undisplayBtn.addEventListener("click", async () =>
+        {
+            //await this.plugin.openPlayerWindow();
+            await this.plugin.clearPlayerWindow();
+        });
+
         const reloadBtn = controlsContainer.createEl("button", { cls: "clickable-icon tools-for-5e-control-btn btn-reload", title: "Reload encounter" });
         setIcon(reloadBtn, "refresh-cw");
         reloadBtn.addEventListener("click", async () =>
@@ -770,16 +882,20 @@ export class MyEncounterView extends ItemView
         //3. name
         //4. actions
         //5. HP
+        //5.5 AC
         //6. show
         //7. status
+        //8.
         const headerRow = thead.createEl( "tr" );
         headerRow.createEl( "th", { text: "", cls: "col-icon" } );
         headerRow.createEl( "th", { text: "ini", cls: "col-ini" } );
         headerRow.createEl( "th", { text: "name", cls: "col-name" } );
         headerRow.createEl( "th", { text: "actions", cls: "col-actions" } );
         headerRow.createEl( "th", { text: "HP", cls: "col-hp" } );
+        headerRow.createEl( "th", { text: "AC", cls: "col-ac" } );
         headerRow.createEl( "th", { text: "show", cls: "col-show" } );
         headerRow.createEl( "th", { text: "status", cls: "col-status" } );
+        headerRow.createEl( "th", { text: "display", cls: "col-display" } );
 
         const tbody = table.createEl( "tbody" );
 
@@ -794,10 +910,12 @@ export class MyEncounterView extends ItemView
         this.renderDifficultySummary( listSection );
 
         const detailSection = mainLayout.createEl("div", { cls: "tools-for-5e-encounter-detail-container" });
-        const activeParticipant = this.liveParticipants[ this.encounter_pos ];
-        if( activeParticipant )
+        //const activeParticipant = this.liveParticipants[ this.encounter_pos ];
+        //const detailParticipant = this.liveParticipants[ this.detail_pos ];
+        if( this.detailParticipant )
         {
-            activeParticipant.renderDetail( detailSection );
+            //this should be independet of the list, so that the DM can see the informetion they want
+            this.detailParticipant.renderDetail( detailSection );
             //this.showParticipantForPlayer( this.encounter_pos );     //update that only when button is pressed
         }
         else
@@ -809,7 +927,7 @@ export class MyEncounterView extends ItemView
     private renderDifficultySummary( parentEl: HTMLElement )
     {
         // Ruft deine Berechnungsroutine auf
-        const { difficulty, baseXP, adjustedXP } = this.calculateEncounterDifficulty();
+        const { difficulty, baseXP, adjustedXP, groupBudget } = this.calculateEncounterDifficulty();
 
         // Erstellt den Container für das Fazit
         const summaryBox = parentEl.createEl("div", { cls: "tools-for-5e-encounter-difficulty" });
@@ -822,12 +940,23 @@ export class MyEncounterView extends ItemView
         if (difficulty === "Deadly") badgeColor = "var(--text-error)";
 
         // UI-Elemente befüllen
-        const titleEl = summaryBox.createEl("h3", { text: `Schwierigkeit: ` });
+        const titleEl = summaryBox.createEl("h3", { text: `Difficulty: ` });
         titleEl.createEl("span", { text: difficulty }).style.color = badgeColor;
-
         summaryBox.createEl("p", {
-            text: `Monster-XP: ${baseXP} | Bereinigter Wert: ${adjustedXP} XP`,
-            cls: "tools-for-5e-encounter-difficulty-details"
+            text: `party thresholds:`,
+            cls: "tools-for-5e-encounter-difficulty-details-one"
+        });
+        summaryBox.createEl("p", {
+            text: `easy: ${groupBudget.easy} XP | medium: ${groupBudget.medium} XP | hard: ${groupBudget.hard} XP | deadly: ${groupBudget.deadly} XP`,
+            cls: "tools-for-5e-encounter-difficulty-details-two"
+        });
+        summaryBox.createEl("p", {
+            text: `monster XP:`,
+            cls: "tools-for-5e-encounter-difficulty-details-one"
+        });
+        summaryBox.createEl("p", {
+            text: `base: ${baseXP} XP | adjusted: ${adjustedXP} XP`,
+            cls: "tools-for-5e-encounter-difficulty-details-two"
         });
 
         // Minimales CSS-Styling, das sich nahtlos in die Sidebar einfügt
@@ -846,6 +975,10 @@ export class MyEncounterView extends ItemView
             this.encounter_pos = 0;
             this.encounter_round++;
         }
+
+        //update the DM details this.detailParticipant
+        this.detailParticipant = this.liveParticipants[ this.encounter_pos ];
+
 
         await this.save();
         this.render();
@@ -875,20 +1008,34 @@ export class MyEncounterView extends ItemView
         if( this.encounter_pos < 0 )
             this.encounter_pos = 0;
 
+        //update the DM details this.detailParticipant
+        this.detailParticipant = this.liveParticipants[ this.encounter_pos ];
+
         await this.save();
         this.render();
 
         this.showParticipantForPlayer( this.encounter_pos );
+
+
     }
 
     private async showParticipantForPlayer( index: number )
     {
-        console.log( index );
+        //console.log( index );
         const activeParticipant = this.liveParticipants[ index ];
-            console.log( activeParticipant );
+        //    console.log( activeParticipant );
         if( activeParticipant )
         {
-           await this.showParticipantImage( activeParticipant );
+            //dead participants are not shown
+            const hp = activeParticipant.getHPObject();
+            if( hp.hpCurrentValid )
+            {
+                if( hp.hpCurrent === 0 )
+                {
+                    return;
+                }
+            }
+            await this.showParticipantImage( activeParticipant );
         }
     }
 
@@ -1057,12 +1204,13 @@ export class MyEncounterView extends ItemView
         }
 
         // Wenn keine Spieler oder keine Monster da sind, gibt es nichts zu rechnen
+        const groupBudget = { easy: 0, medium: 0, hard: 0, deadly: 0 };
+
         if (playerLevels.length === 0 || enemyXps.length === 0) {
-            return { difficulty: "Empty", baseXP: 0, adjustedXP: 0 };
+            return { difficulty: "Empty", baseXP: 0, adjustedXP: 0, groupBudget: groupBudget };
         }
 
         // 2. Gesamtbudget der Charakter-Gruppe aufsummieren
-        const groupBudget = { easy: 0, medium: 0, hard: 0, deadly: 0 };
         for (const lvl of playerLevels)
         {
             const thresh = XP_THRESHOLDS[lvl] || XP_THRESHOLDS[1];
@@ -1102,7 +1250,7 @@ export class MyEncounterView extends ItemView
 
         const multiplier = multipliers[multiplierIndex];
         const adjustedXP = baseXP * (multiplier ?? 1);
- 
+
         // 5. XP-Vergleich zur Ermittlung der Schwierigkeitsstufe
         let difficulty = "Trivial";
         if (adjustedXP >= groupBudget.deadly) difficulty = "Deadly";
@@ -1114,7 +1262,7 @@ export class MyEncounterView extends ItemView
         console.log( baseXP );
         console.log( adjustedXP );
 
-        return { difficulty, baseXP, adjustedXP };
+        return { difficulty, baseXP, adjustedXP, groupBudget };
     }
 }
 

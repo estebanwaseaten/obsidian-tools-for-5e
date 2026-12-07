@@ -10,6 +10,27 @@ import { ItemCompendium } from "../itemary";
 
 export const ITEM_VIEW = "tools-for-5e-item-pane";
 
+
+// at the top of itemview.ts
+const ITEM_TYPE_NAMES: Record<string, string> = {
+    M: "Melee weapon", R: "Ranged weapon", A: "Ammunition",
+    LA: "Light armor", MA: "Medium armor", HA: "Heavy armor", S: "Shield",
+    RG: "Ring", RD: "Rod", WD: "Wand", ST: "Staff", P: "Potion", SC: "Scroll",
+    W: "Wondrous item", G: "Adventuring gear", AT: "Artisan's tools",
+    T: "Tools", GS: "Gaming set", INS: "Instrument", MNT: "Mount",
+    VEH: "Vehicle", TG: "Trade good", FD: "Food and drink",
+    "$G": "Gemstone", "$A": "Art object", "$C": "Coinage", "SCF": "Spellcasting focus",
+    "EXP": "Explosive", "TAH": "Tack and harness", "SHP": "Ship", "AIR": "Airship",
+    "OTH": "Other", "IDG": "Illegal drug", "MR": "Master rune", "AF": "Futuristic ammunition",
+    "GV": "Generic variant"
+};
+
+const DMG_TYPE_NAMES: Record<string, string> = {
+    S: "slashing", P: "piercing", B: "bludgeoning", N: "necrotic", R: "radiant",
+    F: "fire", C: "cold", L: "lightning", O: "force", A: "acid", T: "thunder",
+    I: "poison", Y: "psychic"
+};
+
 export class MyItemView extends MyListView<MyItem>
 {
     private filterRarityEl!: HTMLElement;
@@ -34,8 +55,17 @@ export class MyItemView extends MyListView<MyItem>
 
     renderRow( row: HTMLElement, item: MyItem ): void
     {
-        const td = row.createEl("td");
-        td.createSpan({ text: item.name });
+        const nameCell = row.createEl("td");
+        nameCell.createSpan({ text: item.name });
+
+        const typeCode = ( item.type ?? "" ).split( "|" )[0] ?? "";
+        const typeText = ITEM_TYPE_NAMES[ typeCode ] ?? typeCode;
+        const dmgType = DMG_TYPE_NAMES[ item.dmgType ?? "" ] ?? item.dmgType ?? "";
+        const dmgText = item.dmg1 ? `${item.dmg1} ${dmgType}`.trim() : "";
+        const rarity = item.rarity && item.rarity !== "none" ? item.rarity : "";
+        const details = [ rarity, typeText, dmgText, item.source ].filter( Boolean ).join( " · " );
+        nameCell.createEl( "div", { text: details, cls: "tools-for-5e-subtext" } );
+
 
         const actionCellLink = row.createEl("td", {cls: "listview-action-cell"});
         const editButton = actionCellLink.createDiv({
@@ -44,13 +74,22 @@ export class MyItemView extends MyListView<MyItem>
         });
         setIcon(editButton, "link");
 
+        const actionCellShow = row.createEl("td", {cls: "listview-action-cell"});
+        if( item.fluffImage )
+        {
+            const showButton = actionCellShow.createDiv({
+                cls: "clickable-icon",
+                attr: { "data-action": "show" }
+            });
+            setIcon(showButton, "eye");
+        }
     //    const td2 = row.createEl("td");
     //    td2.createDiv( { text: "info", attr: { "data-action": "info" } } );
     //    const td3 = row.createEl("td");
     //    td3.createDiv( { text: "insert", attr: { "data-action": "insert" } } );
     }
 
-    onItemSelected( item: MyItem, action: string ): void
+    async onItemSelected( item: MyItem, action: string ): Promise<void>
     {
         //new Notice( "ItemView: " + item.name + ": " + action );
 
@@ -61,6 +100,17 @@ export class MyItemView extends MyListView<MyItem>
         else if( action === "link" )
         {
             this.plugin.insertIntoActiveFile( `[[5e:item:${item.name}]]` );
+        }
+        else if( action === "show" )
+        {
+            const srcData = this.plugin.getBase64ImageAsSrcData( item.fluffImage ?? "" );
+            if( !srcData )
+            {
+                new Notice( "No image available for " + item.name );
+                return;
+            }
+            await this.plugin.openPlayerWindow();
+            await this.plugin.showImageInPlayerWindowSrc( srcData, item.name );
         }
         // select and show in info window
 

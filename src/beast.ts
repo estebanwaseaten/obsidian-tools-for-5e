@@ -122,9 +122,9 @@ export class BeastUtils
         //console.log( monster );
         const statblock = container.createEl( "div", { cls: "tools-for-5e-statblock-container" });
         //handle overrides:
-        const name      = overrides.name      ?? monster.name;
-        const hp        = overrides.hp        ?? BeastUtils.getHP( monster, false ).value;
-        const ac        = overrides.ac        ?? BeastUtils.getArmorClass( monster );
+        const name      = overrides.name ?? monster.name;
+        const hp        = overrides.hp ?? BeastUtils.getHP( monster, false ).value;
+        const ac        = String( overrides.ac ?? BeastUtils.getArmorClass( monster ));
         const acNumStr  = ac.split(" ")[0];
         const iniBon    = overrides.iniBonus ?? BeastUtils.getIniBonus( monster );
         const conditions = overrides.conditions ?? [];

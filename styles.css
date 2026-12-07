@@ -81,6 +81,17 @@ If your plugin does not need CSS, delete this file.
     width: 100%;
 }
 
+.tools-for-5e-encounter-difficulty-details-one
+{
+    margin-bottom: 0px !important;
+    font-weight: bold;
+}
+
+.tools-for-5e-encounter-difficulty-details-two
+{
+    margin-top: 0px !important;
+}
+
 .tools-for-5e-control-btn
 {
     background: transparent;
@@ -336,8 +347,28 @@ If your plugin does not need CSS, delete this file.
     font-weight: bold;
 }
 
+.tools-for-5e-subtext
+{
+    font-size: var(--font-ui-smaller);
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
 
+.tools-for-5e-detail-image-container {
+    display: flex;
+    justify-content: center;
+    margin: 0.5em 0;
+}
 
+.tools-for-5e-detail-image {
+    max-width: 50%;      /* Anteil der Panebreite */
+    max-height: 250px;   /* harte Obergrenze */
+    height: auto;
+    object-fit: contain;
+}
 
 .tools-for-5e-table-container
 {
@@ -383,10 +414,12 @@ If your plugin does not need CSS, delete this file.
     50px          /* 1. Ini: feste Breite */
     40px          /* 2. Icon: feste Breite */
     max-content   /* 3. Name: Exakt so groß wie der längste Name! */
-    90px          /* 4. Actions: feste Breite */
+    100px          /* 4. Actions: feste Breite */
     80px          /* 5. HP: feste Breite */
+    80px          /* 5.5. AC: feste Breite */
     max-content   /* 6. Name: Exakt so groß wie der längste Name! */
-    1fr;          /* 7. Status: Nimmt sich dynamisch JEDEN restlichen Pixel */
+    1fr          /* 7. Status: Nimmt sich dynamisch JEDEN restlichen Pixel */
+    80px;          /* 8. display: feste Breite */
     border-collapse: collapse;
 }
 
@@ -427,7 +460,9 @@ If your plugin does not need CSS, delete this file.
 .tools-for-5e-encounter-table .col-name,
 .tools-for-5e-encounter-table .col-icon,
 .tools-for-5e-encounter-table .col-hp,
-.tools-for-5e-encounter-table .col-status
+.tools-for-5e-encounter-table .col-ac,
+.tools-for-5e-encounter-table .col-status,
+.tools-for-5e-encounter-table .col-display
 {
     display: flex;
     align-items: center;
@@ -666,6 +701,7 @@ If your plugin does not need CSS, delete this file.
     justify-content: center;
     background: black;
     overflow: hidden;
+    padding: 100px;
 }
 
 /* remove header */

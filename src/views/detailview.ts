@@ -111,7 +111,7 @@ export class MyDetailView extends ItemView
             this.renderEntries( spellContainer, spell.entries );
         }
 
-
+        this.renderImage( spellContainer, spell.fluffImage, spell.name );
     }
 
 
@@ -179,6 +179,22 @@ export class MyDetailView extends ItemView
                 this.createInlineStat( itemContainer, "Ammo type", `${item.ammoType}` );
 
         }
+
+        this.renderImage( itemContainer, item.fluffImage, item.name );
+    }
+
+    private renderImage( parent: HTMLElement, fluffImage: string | null | undefined, altText: string )
+    {
+        if( !fluffImage ) return;
+
+        const srcData = this.plugin.getBase64ImageAsSrcData( fluffImage );
+        if( !srcData ) return;
+
+        const imgContainer = parent.createEl( "div", { cls: "tools-for-5e-detail-image-container" } );
+        imgContainer.createEl( "img", {
+            attr: { src: srcData, alt: altText },
+            cls: "tools-for-5e-detail-image"
+        });
     }
 
     private renderCharacter( el: HTMLElement, character: MyCharacter )

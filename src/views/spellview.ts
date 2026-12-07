@@ -42,8 +42,21 @@ export class MySpellView extends MyListView<MySpell>
 
     renderRow( row: HTMLElement, item: MySpell ): void
     {
-        const td = row.createEl("td");
-        td.createSpan({ text: item.name });
+        const nameCell = row.createEl("td");
+        nameCell.createSpan({ text: item.name });
+
+        // more info
+        const level = Number( item.levelInt ?? 0 );
+        const levelText = level === 0 ? "Cantrip" : `Lvl ${level}`;
+        const classes = Array.from( (item as any).classNames ?? [] ) as string[];
+        const classText = classes.length > 3
+        ? classes.slice( 0, 3 ).join( ", " ) + ` +${classes.length - 3}`
+        : classes.join( ", " );
+        const details = [ levelText, classText, item.source ].filter( Boolean ).join( " · " );
+
+        const sub = nameCell.createEl("div", { text: details, cls: "tools-for-5e-subtext" });
+        sub.setAttribute( "title", classes.join( ", " ) );   // full class list on hover
+
 
         const actionCellLink = row.createEl("td", {cls: "listview-action-cell"});
         const editButton = actionCellLink.createDiv({
@@ -51,9 +64,19 @@ export class MySpellView extends MyListView<MySpell>
             attr: { "data-action": "link" }
         });
         setIcon(editButton, "link");
+
+        const actionCellShow = row.createEl("td", {cls: "listview-action-cell"});
+        if( item.fluffImage )
+        {
+            const showButton = actionCellShow.createDiv({
+                cls: "clickable-icon",
+                attr: { "data-action": "show" }
+            });
+            setIcon(showButton, "eye");
+        }
     }
 
-    onItemSelected( item: MySpell, action: string ): void
+    async onItemSelected( item: MySpell, action: string ): Promise<void>
     {
         //new Notice( "SpellView: " + item.name + ": " + action );
         if (action === "default")
@@ -63,6 +86,17 @@ export class MySpellView extends MyListView<MySpell>
         else if( action === "link" )
         {
             this.plugin.insertIntoActiveFile( `[[5e:spell:${item.name}]]` );
+        }
+        else if( action === "show" )
+        {
+            const srcData = this.plugin.getBase64ImageAsSrcData( item.fluffImage ?? "" );
+            if( !srcData )
+            {
+                new Notice( "No image available for " + item.name );
+                return;
+            }
+            await this.plugin.openPlayerWindow();
+            await this.plugin.showImageInPlayerWindowSrc( srcData, item.name );
         }
     }
 
@@ -78,7 +112,7 @@ export class MySpellView extends MyListView<MySpell>
             (spell: any, i) =>
             {
                 //spell levels
-                const spellLevel = spell.level ?? "";
+                const spellLevel: number = Number( spell.levelInt ?? 0 );
                 let set = this.levelIndex.get( spellLevel );
                 if( !set )
                 {

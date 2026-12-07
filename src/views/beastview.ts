@@ -60,11 +60,21 @@ export class MyBeastView extends MyListView<MyBeast>
         });
         setIcon(insertButton, "plus");
 
+        const actionCellShow = row.createEl("td", {cls: "listview-action-cell"});
+        if( item.fluffImage )
+        {
+            const showButton = actionCellShow.createDiv({
+                cls: "clickable-icon",
+                attr: { "data-action": "show" }
+            });
+            setIcon(showButton, "eye");
+        }
+
     //    const td3 = row.createEl("td");
     //    td3.createDiv( { text: "insert", attr: { "data-action": "insert" } } );
     }
 
-    onItemSelected( item: MyBeast, action: string ): void
+    async onItemSelected( item: MyBeast, action: string ): Promise<void>
     {
         //new Notice( "BeastView: " + item.name + ": " + action );
 
@@ -85,6 +95,17 @@ export class MyBeastView extends MyListView<MyBeast>
                     kind: "monster",
                     name: item.name
                 });
+        }
+        else if( action === "show" )
+        {
+            const srcData = this.plugin.getBase64ImageAsSrcData( item.fluffImage ?? "" );
+            if( !srcData )
+            {
+                new Notice( "No image available for " + item.name );
+                return;
+            }
+            await this.plugin.openPlayerWindow();
+            await this.plugin.showImageInPlayerWindowSrc( srcData, item.name );
         }
     }
 

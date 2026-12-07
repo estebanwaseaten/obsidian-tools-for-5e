@@ -124,6 +124,46 @@ export class ItemCompendium extends Compendium<ItemRaw, MyItem>
                 }
                 this.data.get( newItem.source )!.set( newItem.name, newItem ); //add the monster to the source
             }
+
+            // fluff (images) SECOND, after all items exist
+if( await pathExists( fluffPath ) )
+{
+    const fluffFile = await readJSONFile<ItemaryFile>( fluffPath );
+    const fluffCache = new Map<string, ItemFluffRaw>();
+
+    for( const fluff of fluffFile.itemFluff ?? [] )
+    {
+        fluffCache.set( fluff.source + ":" + fluff.name, fluff );
+
+        const existing = this.data.get( fluff.source )?.get( fluff.name );
+        if( existing )
+        {
+            existing.fluffImage = fluff.images?.[0]?.href?.path
+                ?? (fluff as any)._copy?._mod?.images?.items?.[0]?.href?.path
+                ?? "";
+        }
+    }
+
+    // second run: resolve _copy for entries that share an image with a parent
+    for( const fluff of fluffFile.itemFluff ?? [] )
+    {
+        const existing = this.data.get( fluff.source )?.get( fluff.name );
+        const copy = (fluff as any)._copy;
+        if( existing && !existing.fluffImage && copy )
+        {
+            const parent = fluffCache.get( (copy.source ?? fluff.source) + ":" + copy.name );
+            existing.fluffImage = parent?.images?.[0]?.href?.path ?? "";
+        }
+    }
+}
+else
+{
+    console.warn( "Item fluff file not found: " + fluffPath );
+}
+
+
+
+
         }
         catch (e)
         {

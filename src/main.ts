@@ -360,6 +360,14 @@ export default class ToolsFor5e extends Plugin {
       this.app.workspace
           .getLeavesOfType(DETAIL_VIEW)
 		  .forEach((leaf) => leaf.detach());
+
+      this.app.workspace
+          .getLeavesOfType(NPC_VIEW)
+		  .forEach((leaf) => leaf.detach());
+
+      this.app.workspace
+          .getLeavesOfType(CHARACTER_VIEW)
+         .forEach((leaf) => leaf.detach());
 	}
 
 	async loadSettings() {
@@ -416,15 +424,9 @@ export default class ToolsFor5e extends Plugin {
 	{
 		const { workspace } = this.app;
 
-		let leaf: WorkspaceLeaf | null = null;
-		let presentLeaf = workspace.getLeavesOfType( viewType ).first();
+        let leaf: WorkspaceLeaf | null = workspace.getLeavesOfType( viewType ).first() ?? null;
 
-		if( presentLeaf && presentLeaf.view instanceof viewClass )
-		{
-			console.debug( "Pane of type " + viewType + " already there." );
-			leaf = presentLeaf;
-		}
-		else
+        if( !leaf )
 		{
 			leaf = workspace.getRightLeaf(false);
             await leaf?.setViewState({ type: viewType, active: true });
