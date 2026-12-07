@@ -1,4 +1,4 @@
-import {App, MarkdownView, Modal, Notice, Plugin, TFile, TFolder, WorkspaceLeaf, View, requestUrl } from 'obsidian';
+import {Menu, App, MarkdownView, Modal, Notice, Plugin, TFile, TFolder, WorkspaceLeaf, View, requestUrl } from 'obsidian';
 import {DEFAULT_SETTINGS, ToolsFor5eSettings, ToolsFor5eSettingsTab} from "./settings";
 import { pathExists, verify5eToolsPath } from "./utils/fileUtils";
 import { ENCOUNTER_FRONTMATTER, NPC_FRONTMATTER, CHARACTER_FRONTMATTER } from "./constants";
@@ -14,7 +14,7 @@ import { ITEM_VIEW, MyItemView } from "./views/itemview";
 import { ItemCompendium } from "./itemary";
 import { SPELL_VIEW, MySpellView } from "./views/spellview";
 import { SpellCompendium } from "./spellary";
-import { BeastUtils } from "./beast";
+import { MyBeast, BeastUtils } from "./beast";
 import { BEAST_VIEW, MyBeastView } from "./views/beastview";
 import { BeastCompendium } from "./bestiary";
 
@@ -77,7 +77,7 @@ export default class ToolsFor5e extends Plugin {
         this.registerView( ENCOUNTER_VIEW, (leaf) => new MyEncounterView(leaf, this) );     //view for encounter
 
         this.registerView( DETAIL_VIEW, (leaf) => new MyDetailView( leaf, this ) );
-        this.registerView( PLAYER_INFO_VIEW, (leaf) => new MyPlayerInfoView( leaf ) );
+        this.registerView( PLAYER_INFO_VIEW, (leaf) => new MyPlayerInfoView( leaf, this ) );
 
         // ribbon icons:
         const colorMain = 'black';
@@ -174,7 +174,7 @@ export default class ToolsFor5e extends Plugin {
         		if (mv) this.lastMdLeaf = mv.leaf;
       		}));
 
-        //righ click menu
+        //righ click menu in file view
         this.registerEvent(
             this.app.workspace.on("file-menu", ( menu, file ) =>
             {
@@ -224,6 +224,100 @@ export default class ToolsFor5e extends Plugin {
                       });
                 }
         }));
+
+        //right click menu in editor
+        this.registerEvent( this.app.workspace.on( "editor-menu", ( menu, editor ) =>
+        {
+            const selection = editor.getSelection();
+            if( !selection.trim() ) return;
+
+            menu.addItem( ( item ) =>
+            {
+                item.setTitle( "Send markdown to player display" )
+                    .setIcon( "monitor" )
+                    .onClick( async () => { await this.openPlayerWindow(); await this.showMarkdownInPlayerWindow( selection ); } );
+            });
+            menu.addItem( ( item ) =>
+            {
+                item.setTitle( "Send text to player display" )
+                    .setIcon( "monitor" )
+                    .onClick( async () => { await this.openPlayerWindow(); await this.showTextInPlayerWindow( selection ); } );
+            });
+        }));
+
+        this.registerDomEvent(
+            document,
+            "contextmenu",
+            (evt: MouseEvent) =>
+            {
+                const target = evt.target as HTMLElement | null;
+                if (!target) return;
+
+                const imgEl = target instanceof HTMLImageElement
+                    ? target
+                    : target.closest(".image-embed")?.querySelector("img") ?? null;
+
+                if (imgEl && imgEl.src) {
+                    evt.preventDefault();
+                    evt.stopPropagation();
+
+                    const menu = new Menu();
+                    menu.addItem((item) => {
+                        item.setTitle("Send image to player display")
+                            .setIcon("monitor")
+                            .onClick(async () => {
+                                await this.openPlayerWindow();
+                                await this.showImageInPlayerWindowSrc(imgEl.src, imgEl.alt);
+                            });
+                    });
+
+                    menu.showAtMouseEvent(evt);
+                    return;
+                }
+
+                // 2. Check if the user right-clicked selected text in Reading View / Custom Views
+                // (Skip .cm-editor because 'editor-menu' already handles Editing/Live Preview mode)
+                if (target.closest(".cm-editor")) return;
+
+                const selection = window.getSelection()?.toString().trim();
+                if (selection) {
+                    evt.preventDefault();
+                    evt.stopPropagation();
+
+                    const menu = new Menu();
+                    menu.addItem((item) => {
+                        item.setTitle("Send markdown to player display")
+                            .setIcon("monitor")
+                            .onClick(async () => {
+                                await this.openPlayerWindow();
+                                await this.showMarkdownInPlayerWindow(selection);
+                            });
+                    });
+
+                    menu.addItem((item) => {
+                        item.setTitle("Send text to player display")
+                            .setIcon("monitor")
+                            .onClick(async () => {
+                                await this.openPlayerWindow();
+                                await this.showTextInPlayerWindow(selection);
+                            });
+                    });
+
+                    // Optional: Keep standard Copy action in the menu so you don't lose Ctrl+C
+                    menu.addSeparator();
+                    menu.addItem((item) => {
+                        item.setTitle("Copy")
+                            .setIcon("copy")
+                            .onClick(() => {
+                                navigator.clipboard.writeText(selection);
+                            });
+                    });
+
+                    menu.showAtMouseEvent(evt);
+                }
+
+            }, { capture: true } );
+
 
 
         // make file icons reflect frontmatter type:
@@ -574,6 +668,11 @@ export default class ToolsFor5e extends Plugin {
         await this.showInPlayerWindow({ mode: "image", imageSrc, altText, backgroundColor });
     }
 
+    public async showBeastStatblockInPlayerWindow( beast: MyBeast, backgroundColor?: string )
+    {
+        await this.showInPlayerWindow({ mode: "detail", detailPayload: { kind: "beast", data: beast }, backgroundColor });
+    }
+
     public async showImageInPlayerWindowPath( imagePath: string | null, altText?: string, backgroundColor?: string )
     {
          await this.showInPlayerWindow({ mode: "image", imagePath, altText, backgroundColor });
@@ -584,11 +683,16 @@ export default class ToolsFor5e extends Plugin {
         await this.showInPlayerWindow({ mode: "text", text, backgroundColor });
     }
 
-    public async showCustomInPlayerWindow( html: string, backgroundColor?: string )
+    public async showMarkdownInPlayerWindow( text: string, backgroundColor?: string )
     {
-        // not very safe setting inner HTML directly
-        await this.showInPlayerWindow({ mode: "custom", html, backgroundColor });
+        await this.showInPlayerWindow({ mode: "markdown", text, backgroundColor });
     }
+
+    //public async showCustomInPlayerWindow( html: string, backgroundColor?: string )
+    //{
+        // not very safe setting inner HTML directly
+        //await this.showInPlayerWindow({ mode: "custom", html, backgroundColor });
+    //}
 
     public async clearPlayerWindow( backgroundColor?: string )
     {

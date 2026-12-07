@@ -75,18 +75,53 @@ export class MyBeastView extends MyListView<MyBeast>
         });
         setIcon(insertButton, "plus");
 
+        // more complex: eye button can show image or statblock!
         const actionCellShow = row.createEl("td", {cls: "listview-action-cell"});
-        if( item.fluffImage )
-        {
-            const showButton = actionCellShow.createDiv({
-                cls: "clickable-icon",
-                attr: { "data-action": "show" }
+        const hasImage = Boolean(item.fluffImage);
+        const showButton = actionCellShow.createDiv({
+            cls: "clickable-icon",
+            attr: { "data-action": hasImage ? "show" : "show-statblock",
+                "aria-label": hasImage ? "Click: Image | Shift+Click: Statblock | Right-click: Menu" : "Click: Send statblock to player display" }
+        });
+        setIcon(showButton, hasImage ? "eye" : "scroll-text");
+
+        // 1. Intercept Shift + Click before the row's generic click handler runs
+        showButton.addEventListener("click", async (evt: MouseEvent) => {
+            if (evt.shiftKey) {
+                evt.stopPropagation(); // Stops the row handler from firing normal "show"
+                await this.onItemSelected(item, "show-statblock");
+            }
+        });
+
+        // 2. Right-Click -> Context menu with both choices
+        showButton.addEventListener("contextmenu", (evt: MouseEvent) => {
+        evt.preventDefault();
+        evt.stopPropagation();
+
+        const menu = new Menu();
+
+        if (hasImage) {
+            menu.addItem((itemMenu) => {
+                itemMenu.setTitle("Send image to player display")
+                    .setIcon("image")
+                    .onClick(async () => {
+                        await this.onItemSelected(item, "show");
+                    });
             });
-            setIcon(showButton, "eye");
         }
 
-    //    const td3 = row.createEl("td");
-    //    td3.createDiv( { text: "insert", attr: { "data-action": "insert" } } );
+        menu.addItem((itemMenu) => {
+            itemMenu.setTitle("Send full statblock to player display")
+                .setIcon("scroll-text")
+                .onClick(async () => {
+                    await this.onItemSelected(item, "show-statblock");
+                });
+        });
+
+        menu.showAtMouseEvent(evt);
+    });
+
+
     }
 
     async onItemSelected( item: MyBeast, action: string ): Promise<void>
@@ -121,6 +156,11 @@ export class MyBeastView extends MyListView<MyBeast>
             }
             await this.plugin.openPlayerWindow();
             await this.plugin.showImageInPlayerWindowSrc( srcData, item.name );
+        }
+        else if( action === "show-statblock" )
+        {
+            await this.plugin.openPlayerWindow();
+            await this.plugin.showBeastStatblockInPlayerWindow( item );
         }
     }
 
